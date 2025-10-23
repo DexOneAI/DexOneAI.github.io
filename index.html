@@ -338,8 +338,12 @@
             <div class="info-value" id="currentPrice">-</div>
           </div>
           <div class="info-item">
-            <div class="info-label">Distance to Upper Limit</div>
+            <div class="info-label buy">📈 Distance to Upper Limit</div>
             <div class="info-value buy" id="distanceToUpper">-</div>
+          </div>
+          <div class="info-item">
+            <div class="info-label sell">📉 Distance to Lower Limit</div>
+            <div class="info-value sell" id="distanceToLower">-</div>
           </div>
           <div class="info-item">
             <div class="info-label buy">🟢 Max Buy Amount</div>
@@ -496,8 +500,15 @@
             ((upperLimit - currentPrice) / currentPrice) *
             100
           ).toFixed(2)
+          const distanceToLower = (
+            ((currentPrice - lowerLimit) / currentPrice) *
+            100
+          ).toFixed(2)
+
           document.getElementById('distanceToUpper').textContent =
-            distanceToUpper + '%'
+            '+' + distanceToUpper + '%'
+          document.getElementById('distanceToLower').textContent =
+            '-' + distanceToLower + '%'
 
           // Update price marker position
           const percentage =
