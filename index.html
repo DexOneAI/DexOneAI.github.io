@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Price Limited Token Calculator - Real-time calculation of daily price limit breaches for ERC20 tokens with AMM price protection" />
+    <meta name="keywords" content="DeFi, Token, Price Limit, Calculator, Blockchain" />
+    <title>Price Limited Token Calculator</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📊</text></svg>">
+    <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto',
+          sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        padding: 20px;
+      }
+
+      .container {
+        max-width: 800px;
+        margin: 0 auto;
+      }
+
+      .card {
+        background: white;
+        border-radius: 12px;
+        padding: 24px;
+        margin-bottom: 20px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+      }
+
+      h1 {
+        color: #333;
+        margin-bottom: 8px;
+        text-align: center;
+      }
+
+      .subtitle {
+        text-align: center;
+        color: #666;
+        font-size: 14px;
+        margin-bottom: 24px;
+      }
+
+      h2 {
+        color: #555;
+        margin-bottom: 16px;
+        font-size: 18px;
+      }
+
+      .config {
+        margin-bottom: 16px;
+      }
+
+      label {
+        display: block;
+        color: #666;
+        margin-bottom: 8px;
+        font-size: 14px;
+      }
+
+      input[type='text'] {
+        width: 100%;
+        padding: 12px;
+        border: 2px solid #e0e0e0;
+        border-radius: 8px;
+        font-size: 14px;
+        font-family: 'Courier New', monospace;
+        transition: border-color 0.2s;
+      }
+
+      input[type='text']:focus {
+        outline: none;
+        border-color: #667eea;
+      }
+
+      button {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        padding: 12px 24px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 16px;
+        width: 100%;
+        margin-top: 16px;
+        transition: transform 0.2s, box-shadow 0.2s;
+      }
+
+      button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+      }
+
+      button:active {
+        transform: translateY(0);
+      }
+
+      button:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+        transform: none;
+      }
+
+      .price-bar {
+        position: relative;
+        height: 60px;
+        background: #f5f5f5;
+        border-radius: 8px;
+        margin: 20px 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 16px;
+        overflow: hidden;
+      }
+
+      .price-marker {
+        position: absolute;
+        width: 3px;
+        height: 100%;
+        background: #667eea;
+        transition: left 0.3s;
+        box-shadow: 0 0 8px rgba(102, 126, 234, 0.5);
+      }
+
+      .price-label {
+        font-size: 12px;
+        color: #666;
+        z-index: 1;
+        background: white;
+        padding: 4px 8px;
+        border-radius: 4px;
+      }
+
+      .info-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+        margin-top: 16px;
+      }
+
+      @media (max-width: 600px) {
+        .info-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .info-item {
+        background: #f8f9fa;
+        padding: 16px;
+        border-radius: 8px;
+        transition: background 0.2s;
+      }
+
+      .info-item:hover {
+        background: #e9ecef;
+      }
+
+      .info-label {
+        font-size: 12px;
+        color: #666;
+        margin-bottom: 4px;
+      }
+
+      .info-value {
+        font-size: 18px;
+        font-weight: 600;
+        color: #333;
+        word-break: break-all;
+      }
+
+      .buy {
+        color: #10b981;
+      }
+
+      .sell {
+        color: #ef4444;
+      }
+
+      .slider-container {
+        margin: 20px 0;
+      }
+
+      .slider {
+        width: 100%;
+        height: 8px;
+        border-radius: 4px;
+        background: linear-gradient(
+          to right,
+          #ef4444 0%,
+          #fbbf24 50%,
+          #10b981 100%
+        );
+        outline: none;
+        -webkit-appearance: none;
+      }
+
+      .slider::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #667eea;
+        cursor: pointer;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+      }
+
+      .slider::-moz-range-thumb {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #667eea;
+        cursor: pointer;
+        border: none;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+      }
+
+      .percent-display {
+        text-align: center;
+        font-size: 24px;
+        font-weight: 600;
+        margin: 16px 0;
+      }
+
+      .loading {
+        text-align: center;
+        color: #999;
+        padding: 20px;
+      }
+
+      .error {
+        background: #fee;
+        color: #c33;
+        padding: 12px;
+        border-radius: 8px;
+        margin-top: 12px;
+        font-size: 14px;
+      }
+
+      .success {
+        background: #efe;
+        color: #3c3;
+        padding: 12px;
+        border-radius: 8px;
+        margin-top: 12px;
+        font-size: 14px;
+      }
+
+      .footer {
+        text-align: center;
+        color: white;
+        margin-top: 24px;
+        font-size: 14px;
+      }
+
+      .footer a {
+        color: white;
+        text-decoration: underline;
+      }
+
+      .badge {
+        display: inline-block;
+        background: #667eea;
+        color: white;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 12px;
+        margin-left: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="card">
+        <h1>📊 Price Limited Token Calculator</h1>
+        <div class="subtitle">Real-time daily price limit calculation for tokens with AMM protection</div>
+
+        <div class="config">
+          <label>RPC URL <span class="badge">Required</span></label>
+          <input
+            type="text"
+            id="rpcUrl"
+            value="https://rpc.xone.org"
+            placeholder="Enter RPC URL (e.g., https://rpc.xone.org)"
+          />
+        </div>
+
+        <div class="config">
+          <label>Price Calculator Contract Address <span class="badge">Required</span></label>
+          <input
+            type="text"
+            id="calculatorAddress"
+            value="0x069A16eF5FD62CaBefFE689b2879Aa4b26Ede43c"
+            placeholder="Enter calculator contract address"
+          />
+        </div>
+
+        <div class="config">
+          <label>Token Contract Address <span class="badge">Required</span></label>
+          <input
+            type="text"
+            id="tokenAddress"
+            value="0xd8495662e91ec49d74d5aA10f2A2074Bc98447Ea"
+            placeholder="Enter token contract address"
+          />
+        </div>
+
+        <button onclick="connect()" id="connectBtn">🔗 Connect</button>
+
+        <div id="status"></div>
+      </div>
+
+      <div id="limitCard" class="card" style="display: none">
+        <h2>💹 Daily Price Limits</h2>
+
+        <div class="price-bar">
+          <span class="price-label sell"
+            >Lower: <span id="lowerLimit">-</span></span
+          >
+          <div class="price-marker" id="priceMarker"></div>
+          <span class="price-label buy"
+            >Upper: <span id="upperLimit">-</span></span
+          >
+        </div>
+
+        <div class="info-grid">
+          <div class="info-item">
+            <div class="info-label">Current Price</div>
+            <div class="info-value" id="currentPrice">-</div>
+          </div>
+          <div class="info-item">
+            <div class="info-label">Distance to Upper Limit</div>
+            <div class="info-value buy" id="distanceToUpper">-</div>
+          </div>
+          <div class="info-item">
+            <div class="info-label buy">🟢 Max Buy Amount</div>
+            <div class="info-value buy" id="buyLimit">-</div>
+          </div>
+          <div class="info-item">
+            <div class="info-label sell">🔴 Max Sell Amount</div>
+            <div class="info-value sell" id="sellLimit">-</div>
+          </div>
+        </div>
+
+        <button onclick="refreshLimits()">🔄 Refresh Data</button>
+      </div>
+
+      <div id="simulatorCard" class="card" style="display: none">
+        <h2>🎯 Price Simulator</h2>
+
+        <div class="slider-container">
+          <div class="percent-display" id="percentDisplay">0%</div>
+          <input
+            type="range"
+            min="-10"
+            max="10"
+            step="0.1"
+            value="0"
+            class="slider"
+            id="percentSlider"
+          />
+        </div>
+
+        <div class="info-grid">
+          <div class="info-item">
+            <div class="info-label">Action Type</div>
+            <div class="info-value" id="actionType">-</div>
+          </div>
+          <div class="info-item">
+            <div class="info-label">Required Amount</div>
+            <div class="info-value" id="tradeAmount">-</div>
+          </div>
+          <div class="info-item">
+            <div class="info-label">Target Price</div>
+            <div class="info-value" id="targetPrice">-</div>
+          </div>
+          <div class="info-item">
+            <div class="info-label">Price Change</div>
+            <div class="info-value" id="priceChange">-</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer">
+        <p>
+          Powered by <strong>PriceLimitedToken Protocol</strong><br />
+          <a href="https://github.com/your-repo" target="_blank">View Documentation</a>
+        </p>
+      </div>
+    </div>
+
+    <script>
+      const CALCULATOR_ABI = [
+        'function calculateTradeAmountToLimit(address tokenAddr) external view returns (uint256 buyAmountToUpperLimit, uint256 sellAmountToLowerLimit, uint256 upperLimit, uint256 lowerLimit, uint256 currentPrice)',
+        'function calculateTradeAmountToPercent(address tokenAddr, int256 targetPercent) external view returns (uint256 amount, bool isBuy, uint256 targetPrice, uint256 currentPrice)'
+      ]
+
+      let provider = null
+      let calculator = null
+      let tokenAddress = null
+      let refreshInterval = null
+
+      async function connect() {
+        const rpcUrl = document.getElementById('rpcUrl').value.trim()
+        const calculatorAddress = document.getElementById('calculatorAddress').value.trim()
+        tokenAddress = document.getElementById('tokenAddress').value.trim()
+
+        if (!rpcUrl || !calculatorAddress || !tokenAddress) {
+          document.getElementById('status').innerHTML =
+            '<div class="error">❌ Please fill in all required fields</div>'
+          return
+        }
+
+        const connectBtn = document.getElementById('connectBtn')
+        connectBtn.disabled = true
+        connectBtn.textContent = 'Connecting...'
+
+        try {
+          document.getElementById('status').innerHTML =
+            '<div class="loading">Connecting to blockchain...</div>'
+
+          provider = new ethers.providers.JsonRpcProvider(rpcUrl)
+          calculator = new ethers.Contract(
+            calculatorAddress,
+            CALCULATOR_ABI,
+            provider
+          )
+
+          // Test connection
+          await calculator.calculateTradeAmountToLimit(tokenAddress)
+
+          document.getElementById('status').innerHTML =
+            '<div class="success">✅ Connected successfully!</div>'
+          document.getElementById('limitCard').style.display = 'block'
+          document.getElementById('simulatorCard').style.display = 'block'
+
+          await refreshLimits()
+          setupSimulator()
+
+          // Auto refresh every 10 seconds
+          if (refreshInterval) clearInterval(refreshInterval)
+          refreshInterval = setInterval(refreshLimits, 10000)
+
+          connectBtn.textContent = '✅ Connected'
+        } catch (error) {
+          document.getElementById('status').innerHTML =
+            `<div class="error">❌ Connection failed: ${error.message}</div>`
+          connectBtn.disabled = false
+          connectBtn.textContent = '🔗 Connect'
+        }
+      }
+
+      async function refreshLimits() {
+        if (!calculator || !tokenAddress) return
+
+        try {
+          const result = await calculator.calculateTradeAmountToLimit(tokenAddress)
+
+          const currentPrice = parseFloat(
+            ethers.utils.formatUnits(result.currentPrice, 18)
+          )
+          const upperLimit = parseFloat(
+            ethers.utils.formatUnits(result.upperLimit, 18)
+          )
+          const lowerLimit = parseFloat(
+            ethers.utils.formatUnits(result.lowerLimit, 18)
+          )
+          const buyLimit = parseFloat(
+            ethers.utils.formatEther(result.buyAmountToUpperLimit)
+          )
+          const sellLimit = parseFloat(
+            ethers.utils.formatEther(result.sellAmountToLowerLimit)
+          )
+
+          document.getElementById('currentPrice').textContent =
+            currentPrice.toFixed(8)
+          document.getElementById('upperLimit').textContent =
+            upperLimit.toFixed(8)
+          document.getElementById('lowerLimit').textContent =
+            lowerLimit.toFixed(8)
+          document.getElementById('buyLimit').textContent =
+            buyLimit.toLocaleString(undefined, { maximumFractionDigits: 2 })
+          document.getElementById('sellLimit').textContent =
+            sellLimit.toLocaleString(undefined, { maximumFractionDigits: 2 })
+
+          const distanceToUpper = (
+            ((upperLimit - currentPrice) / currentPrice) *
+            100
+          ).toFixed(2)
+          document.getElementById('distanceToUpper').textContent =
+            distanceToUpper + '%'
+
+          // Update price marker position
+          const percentage =
+            ((currentPrice - lowerLimit) / (upperLimit - lowerLimit)) * 100
+          const clampedPercentage = Math.max(0, Math.min(100, percentage))
+          document.getElementById('priceMarker').style.left = clampedPercentage + '%'
+        } catch (error) {
+          console.error('Refresh failed:', error)
+        }
+      }
+
+      function setupSimulator() {
+        const slider = document.getElementById('percentSlider')
+        const display = document.getElementById('percentDisplay')
+
+        slider.addEventListener('input', async e => {
+          const percent = parseFloat(e.target.value)
+          display.textContent =
+            (percent >= 0 ? '+' : '') + percent.toFixed(1) + '%'
+
+          if (percent === 0) {
+            document.getElementById('actionType').textContent = '-'
+            document.getElementById('tradeAmount').textContent = '-'
+            document.getElementById('targetPrice').textContent = '-'
+            document.getElementById('priceChange').textContent = '-'
+            return
+          }
+
+          try {
+            const result = await calculator.calculateTradeAmountToPercent(
+              tokenAddress,
+              Math.round(percent * 10)
+            )
+
+            const amount = parseFloat(ethers.utils.formatEther(result.amount))
+            const targetPrice = parseFloat(
+              ethers.utils.formatUnits(result.targetPrice, 18)
+            )
+            const currentPrice = parseFloat(
+              ethers.utils.formatUnits(result.currentPrice, 18)
+            )
+            const priceChange = targetPrice - currentPrice
+
+            document.getElementById('actionType').textContent = result.isBuy
+              ? '🟢 Buy'
+              : '🔴 Sell'
+            document.getElementById('actionType').className =
+              'info-value ' + (result.isBuy ? 'buy' : 'sell')
+            document.getElementById('tradeAmount').textContent =
+              amount.toLocaleString(undefined, { maximumFractionDigits: 2 })
+            document.getElementById('targetPrice').textContent =
+              targetPrice.toFixed(8)
+            document.getElementById('priceChange').textContent =
+              (priceChange >= 0 ? '+' : '') + priceChange.toFixed(8)
+          } catch (error) {
+            console.error('Calculation failed:', error)
+          }
+        })
+      }
+
+      // Clean up on page unload
+      window.addEventListener('beforeunload', () => {
+        if (refreshInterval) clearInterval(refreshInterval)
+      })
+    </script>
+  </body>
+</html>
